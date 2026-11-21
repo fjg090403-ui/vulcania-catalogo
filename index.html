@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fada05">
+  <meta name="description" content="Catálogo de juegos de mesa de Vulcania.">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (() => {
+      const key = "vulcania:tema";
+      const system = matchMedia("(prefers-color-scheme: dark)");
+      const root = document.documentElement;
+      let preference;
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === "claro" || saved === "oscuro") preference = saved;
+      } catch {
+        // El selector también funciona sin almacenamiento local.
+      }
+
+      const systemTheme = () => system.matches ? "oscuro" : "claro";
+      root.dataset.tema = preference ?? systemTheme();
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const button = document.getElementById("theme-toggle");
+        const apply = (theme) => {
+          const dark = theme === "oscuro";
+          root.dataset.tema = theme;
+          button.setAttribute("aria-pressed", String(dark));
+          button.title = dark ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
+        };
+
+        apply(preference ?? systemTheme());
+        button.addEventListener("click", () => {
+          preference = root.dataset.tema === "oscuro" ? "claro" : "oscuro";
+          apply(preference);
+          try {
+            localStorage.setItem(key, preference);
+          } catch {
+            // La preferencia se mantiene durante esta visita.
+          }
+        });
+        system.addEventListener("change", () => {
+          if (!preference) apply(systemTheme());
+        });
+      }, { once: true });
+    })();
+  </script>
+  <link rel="icon" type="image/png" href="assets/vulcania.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+  <title>Vulcania · Juegos de mesa</title>
+</head>
+<body>
+  <header class="header">
+    <div class="shell header-inner">
+      <a class="brand" href="#" aria-label="Vulcania, inicio">
+        <span class="brand-badge"><img src="assets/vulcania-logo.png" width="120" height="33" alt="" decoding="async"></span>
+      </a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Tema oscuro" aria-pressed="false" title="Cambiar a tema oscuro">
+        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M20.6 14.7A8.7 8.7 0 0 1 9.3 3.4 8.8 8.8 0 1 0 20.6 14.7Z" fill="currentColor"/>
+        </svg>
+        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="4.3" fill="currentColor"/>
+          <path d="M12 2.4v2.7M12 18.9v2.7M2.4 12h2.7M18.9 12h2.7M5.1 5.1l1.9 1.9M17 17l1.9 1.9M18.9 5.1 17 7M7 17l-1.9 1.9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell main">
+    <div id="home">
+      <div class="tools">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.1"/><path d="m15 15 4.5 4.5"/></svg>
+          <input id="search" type="search" autocomplete="off" enterkeyhint="search" placeholder="Buscar un juego…" aria-label="Buscar un juego">
+          <button id="clear-search" type="button" class="search-clear" aria-label="Borrar búsqueda" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </div>
+        <button class="button filter-trigger" id="open-filters" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8m4 0h4M4 17h4m4 0h8"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+          <span>Filtros</span><span class="filter-count" id="filter-count" hidden></span>
+        </button>
+      </div>
+      <div class="chips" id="active-filters" aria-label="Filtros activos" hidden></div>
+      <section id="catalogo" aria-labelledby="catalog-title">
+        <div class="catalog-heading">
+          <h1 id="catalog-title" tabindex="-1">Juegos de mesa</h1>
+          <p id="result-count" role="status"></p>
+        </div>
+        <div class="grid" id="games" aria-busy="true"></div>
+      </section>
+    </div>
+    <article id="detail" hidden></article>
+    <noscript><p>Activa JavaScript para explorar el catálogo de Vulcania.</p></noscript>
+  </main>
+  <footer class="shell footer">
+    <span id="catalog-source"></span>
+  </footer>
+
+  <dialog id="filter-dialog" aria-labelledby="filter-title">
+    <form id="filter-form" class="sheet">
+      <div class="sheet-top">
+        <div class="handle" aria-hidden="true"></div>
+        <div class="sheet-heading">
+          <h2 id="filter-title">Filtros</h2>
+          <button type="button" id="close-filters" class="icon-button" aria-label="Cerrar filtros" autofocus>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="sheet-fields" id="filter-fields"></div>
+      <div class="sheet-actions">
+        <button class="button" id="clear-filters" type="button">Limpiar filtros</button>
+        <button class="button primary" type="submit">Aplicar filtros</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
