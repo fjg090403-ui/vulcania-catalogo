@@ -44,10 +44,11 @@ function action(text, className, callback) {
 }
 
 const gameRoute = id => `#juego/${encodeURIComponent(id)}`;
-const playerCount = game => game.min === game.max ? String(game.min) : `${game.min}–${game.max}`;
-const duration = game => game.maxMinutes > game.minutes
-  ? `${game.minutes}–${game.maxMinutes} min`
-  : `${game.minutes} min`;
+const playerCount = game => game.min === null ? "" : game.min === game.max ? String(game.min) : `${game.min}–${game.max}`;
+const duration = game => {
+  if (game.minutes === null) return "";
+  return game.maxMinutes > game.minutes ? `${game.minutes}–${game.maxMinutes} min` : `${game.minutes} min`;
+};
 let games = [];
 let filters = [];
 let active = {};
@@ -65,15 +66,98 @@ function showSkeletons() {
   }
 }
 
-function media(url, alt, className = "", eager = false) {
+/* El contorno se asocia a la foto exacta de Drive, no al juego.
+   Si se cambia su enlace en el Excel, la foto nueva usa su propia transparencia. */
+const coverMasks = {
+  "1IHFDs1_x5SZcIRflNXj3uG6tv8mtnh8l": ["polygon(15.72% 6.93%, 75% 2.15%, 83.98% 5.37%, 83.98% 93.46%, 75.39% 98.14%, 15.72% 94.82%)", "scale(0.98)"], // unlock
+  "1XFC0go-Md2IgcklfhePnmhBSEVrHjzWn": ["polygon(16.74% 6.98%, 76.74% 2.33%, 81.86% 5.12%, 82.33% 93.95%, 73.95% 96.74%, 16.74% 94.42%)", "scale(0.996) translate(0.47%, 0.47%)"], // all-in
+  "1ryyBJGQbCcJRwcFHUUYNoL_tQ1j62tGI": ["polygon(0.83% 3.53%, 14.44% 0.47%, 98.33% 7.06%, 99.44% 9.41%, 99.17% 91.53%, 97.22% 93.18%, 15.28% 97.18%, 1.11% 93.88%)", "scale(0.953) translate(-0.14%, 1.18%)"], // 7-wonders-duel
+  "1ijPKDZy8jjvTIN1983pnr3EevlxOAlcG": ["polygon(17.67% 5.12%, 75.35% 0.47%, 81.86% 3.72%, 82.33% 95.81%, 75.35% 99.07%, 17.67% 94.42%)", "scale(0.953) translate(0.00%, 0.23%)"], // tag-team
+  "12UU2rBGDGnQ5Vh_uB__5dR7ORfPtAsQ3": ["polygon(1.86% 11.16%, 87.91% 2.33%, 97.67% 6.05%, 98.14% 94.88%, 88.37% 98.14%, 1.86% 90.23%)", "scale(0.976) translate(0.00%, -0.23%)"], // toy-battle
+  "1p5i3M2FWdkIUaLG1tO0gwGm8IdGTa1tb": ["polygon(17.67% 6.98%, 70.70% 1.86%, 81.86% 5.12%, 81.86% 93.95%, 70.70% 97.67%, 17.67% 92.09%)", "scale(0.981) translate(0.23%, 0.23%)"], // splendor-duel
+  "15clZRO6BNWAdDGmDZn8qGpeIq1ixo2Fu": ["polygon(8.37% 10.23%, 82.33% 1.40%, 91.16% 4.19%, 91.16% 93.95%, 82.33% 98.14%, 8.37% 89.30%)", "scale(0.972) translate(0.23%, 0.23%)"], // garabatos-fatidicos
+  "1IuwIdK67wckmdNEJ7QCIm2ASxp3zS-3t": ["polygon(2.33% 13.95%, 22.79% 3.72%, 95.81% 16.74%, 90.70% 81.86%, 76.28% 96.74%, 0.93% 77.67%)", "scale(0.991) translate(1.63%, -0.23%)"], // times-up
+  "1TH7kMgdcMHv7VF9-HQUhW3XODz-pXoYU": ["polygon(7.91% 11.63%, 18.60% 8.37%, 92.09% 13.02%, 88.37% 86.98%, 83.72% 97.21%, 10.70% 86.05%)", "scale(1.058) translate(0.00%, -2.79%)"], // harmonies
+  "1HIbbxnkoavlkB3onmZzsOsujCfzZ2KRv": ["polygon(7.78% 9.72%, 85.00% 4.44%, 92.50% 7.22%, 92.50% 91.11%, 85.00% 95.00%, 7.78% 89.44%)", "scale(1.038) translate(-0.14%, 0.28%)"], // azul
+  "1lkaNftVkP9P9dA2XiqaP2dxF4pCW7y7O": ["polygon(14.88% 6.05%, 76.28% 0.47%, 85.12% 4.65%, 84.65% 94.42%, 76.28% 99.07%, 14.88% 93.95%)", "scale(0.953) translate(0.00%, 0.23%)"], // jinxo
+  "1THBxa3yTiZ2qJFtX2qagHESskGIY3Fqg": ["polygon(5.12% 6.05%, 85.12% 0.47%, 94.42% 1.40%, 94.42% 96.74%, 88.37% 99.53%, 5.12% 93.95%)", "scale(0.949) translate(0.23%, 0.00%)"], // whirly-derby
+  "1loGAhPBFx2KDu4QV4b6fKRomlQNgKeSH": ["polygon(14.42% 6.05%, 78.60% 0.93%, 85.12% 3.72%, 85.12% 95.35%, 79.07% 99.07%, 14.42% 93.95%)", "scale(0.958) translate(0.23%, 0.00%)"], // coffee-rush
+  "1rcA48rx6Ybslz7hSO7XmmPy6rFxUuZVH": ["polygon(5.58% 8.37%, 85.12% 1.40%, 92.56% 4.19%, 93.02% 95.35%, 85.58% 99.07%, 5.58% 92.09%)", "scale(0.962) translate(0.70%, -0.23%)"], // potion-explosion
+  "1OkfyG_x3--PfruVetsWuR3ELe_GNfkxY": ["polygon(8.37% 5.58%, 19.53% 2.33%, 91.63% 10.23%, 89.77% 88.84%, 82.79% 96.74%, 11.16% 82.33%)", "scale(0.996) translate(0.00%, 0.47%)"], // dixit
+  "1IeYdmHQdjEiKgh-29uQhNKPa8zIyxtxA": ["polygon(14.42% 5.58%, 74.88% 1.86%, 86.05% 5.12%, 85.58% 89.77%, 24.65% 97.21%, 14.88% 90.23%)", "scale(0.986) translate(-0.23%, 0.47%)"], // burst
+  "11pKTAVJMhvmFihS6pW6NS82_cqlnRDfm": ["polygon(15.35% 6.51%, 24.19% 2.79%, 83.72% 5.58%, 83.72% 93.95%, 24.19% 96.74%, 15.35% 94.42%)", "scale(1.000) translate(0.47%, 0.23%)"], // oceanos-de-papel
+  "1KOPQDf3jWaLfjlsh49k25BU5y0r4frjC": ["polygon(18.60% 6.51%, 27.91% 2.79%, 87.44% 5.58%, 87.44% 93.95%, 27.91% 97.67%, 18.60% 93.95%)", "scale(0.991) translate(-3.02%, -0.23%)"], // pixies
+  "1KQu7n4Bt6EkqFvnvAGN7NVKbLDhHqhmI": ["polygon(3.72% 2.33%, 11.63% 0.47%, 96.28% 4.65%, 96.28% 95.81%, 11.63% 99.53%, 3.72% 97.21%)", "scale(0.949) translate(0.00%, 0.00%)"], // patchwork
+  "1u6FtoznA6Qzj7-Vnj2ZLJyHznYynSFEs": ["polygon(13.02% 6.05%, 78.60% 6.05%, 79.07% 91.63%, 23.26% 94.42%, 13.49% 92.56%)", "scale(1.064) translate(3.95%, -0.23%)"], // castle-combo
+  "1GzRvm7BnP7ypFUBnuEVw-OC6w52Cx811": ["polygon(19.53% 6.51%, 80.00% 6.51%, 80.00% 90.70%, 28.37% 93.49%, 19.53% 92.09%)", "scale(1.081) translate(0.23%, 0.00%)"], // tichu
+  "1A-OQy4BisqW4sFk8TZLSlqiPTqaZUm93": ["polygon(16.28% 5.58%, 84.19% 5.58%, 84.19% 94.42%, 16.28% 94.42%)", "scale(1.058) translate(-0.23%, 0.00%)"], // regicide
+  "1x8owvWZuaFi5bIg-8BqagZbmBt61KDar": ["polygon(16.50% 5.25%, 74.25% 5.25%, 83.38% 6.00%, 77.25% 86.00%, 23.00% 94.63%, 19.75% 87.25%)", "scale(1.052) translate(0.06%, 0.06%)"], // skull-king
+  "1Eu9WL5SH6Znb4De4RRelxVOcv1uC1VRR": ["polygon(6.05% 16.28%, 16.74% 15.81%, 93.95% 17.21%, 91.16% 77.21%, 88.84% 83.72%, 8.84% 75.35%)", "scale(1.069) translate(0.00%, 0.23%)"], // mindbug
+  "15l4AjDkHLl_nOiKXpyiZK6ApXyLMtycF": ["polygon(13.95% 6.98%, 85.58% 6.51%, 85.58% 90.70%, 23.26% 93.02%, 13.95% 92.09%)", "scale(1.087) translate(0.23%, 0.23%)"], // cardia
+  "1j8PZyIjTQjwuV6q6tdXnCyfcOXUgAQHu": ["polygon(4.65% 4.65%, 14.88% 2.79%, 94.88% 5.12%, 94.88% 91.16%, 15.35% 97.21%, 5.12% 93.49%)", "scale(0.996) translate(0.23%, 0.00%)"], // trio
+  "16pfa276lMdzXuwro0aKyxViGH9jMfy7D": ["polygon(7.44% 9.30%, 20.93% 5.58%, 92.09% 9.77%, 91.16% 87.91%, 21.86% 94.42%, 8.84% 86.98%)", "scale(1.058) translate(0.23%, 0.00%)"], // polilla-tramposa
+  "1FaCiBwUdvkpSQCNHmEkkIj5xFKRAqPvv": ["polygon(23.72% 18.60%, 65.12% 13.95%, 73.95% 16.28%, 73.95% 79.53%, 31.63% 89.30%, 25.12% 82.79%)", "scale(1.248) translate(1.16%, -1.63%)"], // circadia
+  "1MAmZyEO95Qdqn7GiPrCBvV_D0eKz3zx1": ["polygon(49.43% 70.36%, 50.14% 58.75%, 51.00% 16.96%, 52.14% 14.29%, 54.71% 12.50%, 82.14% 12.32%, 84.14% 13.21%, 85.57% 14.82%, 87.57% 15.18%, 89.86% 16.43%, 90.43% 18.75%, 86.71% 77.14%, 81.71% 81.25%, 79.29% 83.21%, 76.43% 84.11%, 51.57% 73.93%, 50.29% 72.68%)", "scale(1.309) translate(-19.64%, 1.79%)"], // sushi-go
+  "14RPS8HcTi5YzpZ79ya6PYbVqPg3EPyPK": ["polygon(16.28% 6.51%, 75.35% 5.58%, 83.72% 6.51%, 80.47% 86.05%, 22.33% 94.42%, 19.07% 84.19%)", "scale(1.058) translate(0.00%, 0.00%)"], // ten
+  "1e_bi_CM0XgG2stqRe0zM_sCiEsM1bVa9": ["polygon(18.60% 6.51%, 80.93% 6.51%, 80.93% 91.16%, 27.44% 93.02%, 18.60% 91.63%)", "scale(1.087) translate(0.23%, 0.23%)"], // one-round
+  "1VqbYko-yMy7j4JYdq_ixfa6ndlpqNCRg": ["polygon(19.53% 6.98%, 80.47% 6.98%, 80.47% 90.70%, 27.91% 93.02%, 19.53% 91.16%)", "scale(1.092) translate(0.00%, 0.00%)"], // codigo-secreto
+  "1Zd4wvBKuDgkK2YZmdOw_ddZo7RANzLpV": ["polygon(22.79% 13.49%, 70.70% 13.49%, 75.81% 17.67%, 75.35% 86.98%, 27.44% 86.98%, 22.33% 81.40%)", "scale(1.279) translate(0.93%, -0.23%)"], // paren-la-nave
+  "1lvTjTSVoG7gOfFQsyCvMCqcZWL8dto0v": ["polygon(16.28% 6.05%, 77.67% 2.33%, 85.12% 6.51%, 82.79% 90.23%, 23.26% 97.67%, 19.07% 89.77%)", "scale(0.986) translate(-0.70%, 0.00%)"], // chao-pescao
+  "1_8awqpuIyj_fDsJar8IWbEtuOJ5DJg45": ["polygon(8.41% 6.98%, 18.69% 5.58%, 90.19% 6.98%, 90.65% 89.77%, 17.29% 93.95%, 8.41% 92.56%)", "scale(1.064) translate(0.47%, 0.23%)"], // caza-bombas
+  "1xiM0erFNNvke1R3_8vyKNJDKFUqPfyBa": ["polygon(7.91% 6.51%, 16.74% 5.12%, 92.09% 6.98%, 92.09% 90.23%, 16.28% 94.88%, 7.91% 93.02%)", "scale(1.047) translate(0.00%, 0.00%)"], // wingspan
+  "1oNAI-7CGgwyLothx3yf7lTMwUYiohv5z": ["polygon(8.84% 7.44%, 16.28% 6.51%, 90.70% 8.37%, 90.70% 88.84%, 16.28% 93.49%, 9.30% 91.16%)", "scale(1.081) translate(0.23%, 0.00%)"], // nacidos-de-la-bruma
+};
+const updatedCoverPhotos = new Set([
+  "1HIbbxnkoavlkB3onmZzsOsujCfzZ2KRv",
+  "1ryyBJGQbCcJRwcFHUUYNoL_tQ1j62tGI",
+  "1x8owvWZuaFi5bIg-8BqagZbmBt61KDar"
+]);
+
+function styleCover(image, source) {
+  const link = new URL(source, document.baseURI);
+  if (link.hostname !== "drive.google.com" || link.pathname !== "/thumbnail") return source;
+  const id = link.searchParams.get("id");
+  const mask = coverMasks[id];
+  if (mask) {
+    image.style.clipPath = mask[0];
+    image.style.transform = mask[1];
+  }
+  if (updatedCoverPhotos.has(id)) {
+    // Un tamaño nuevo evita recuperar la miniatura anterior al reemplazo de Drive.
+    link.searchParams.set("sz", link.searchParams.get("sz") === "w360" ? "w384" : "w640");
+  }
+  return link.href;
+}
+
+function styleGalleryPhoto(frame, image, source, masks) {
+  const thumbnail = new URL(source, document.baseURI);
+  if (thumbnail.hostname !== "drive.google.com" || thumbnail.pathname !== "/thumbnail") return source;
+
+  const mask = masks.get(thumbnail.searchParams.get("id"));
+  if (!mask) return source;
+
+  const [clipPath, transform, replaced] = mask;
+  frame.classList.add("gallery-cutout");
+  image.style.clipPath = clipPath;
+  image.style.transform = transform;
+  if (replaced) thumbnail.searchParams.set("sz", "w832");
+  return thumbnail.href;
+}
+
+function media(url, alt, className = "", eager = false, galleryMasks, onUnavailable) {
   const frame = node("div", `media ${className}`);
-  const showPlaceholder = () => {
+  const handleUnavailable = () => {
+    if (onUnavailable) {
+      frame.remove();
+      onUnavailable();
+      return;
+    }
     frame.classList.remove("pending");
     frame.classList.add("missing");
     frame.innerHTML = icon("dice");
   };
   if (!url) {
-    showPlaceholder();
+    handleUnavailable();
     return frame;
   }
   frame.classList.add("pending");
@@ -83,8 +167,26 @@ function media(url, alt, className = "", eager = false) {
   image.decoding = "async";
   if (eager) image.fetchPriority = "high";
   image.addEventListener("load", () => frame.classList.remove("pending"), { once: true });
-  image.addEventListener("error", showPlaceholder, { once: true });
-  image.src = url;
+  const isCover = frame.classList.contains("product-media");
+  const source = isCover ? styleCover(image, url) : url;
+  image.addEventListener("error", () => {
+    const fallback = new URL(image.src, document.baseURI);
+    if (fallback.hostname === "drive.google.com" && fallback.pathname === "/thumbnail") {
+      const size = fallback.searchParams.get("sz");
+      fallback.searchParams.set("sz", isCover && size !== "w384" ? "w384" : "w480");
+      image.addEventListener("error", handleUnavailable, { once: true });
+      image.src = fallback.href;
+      return;
+    }
+    handleUnavailable();
+  }, { once: true });
+  if (galleryMasks) {
+    galleryMasks.then(masks => {
+      if (frame.isConnected) image.src = styleGalleryPhoto(frame, image, source, masks);
+    });
+  } else {
+    image.src = source;
+  }
   frame.append(image);
   return frame;
 }
@@ -100,6 +202,7 @@ function card(game, eager = false) {
     ["people", playerCount(game), `${playerCount(game)} jugadores`],
     ["clock", duration(game), duration(game)]
   ]) {
+    if (!value) continue;
     const item = node("span");
     item.innerHTML = icon(symbol);
     item.append(node("span", "", value));
@@ -107,13 +210,13 @@ function card(game, eager = false) {
     item.title = label;
     metadata.append(item);
   }
-  copy.append(metadata);
-  link.append(media(game.cardCover || game.cover, "", game.demo ? "product-media" : "", eager), copy);
+  if (metadata.childElementCount) copy.append(metadata);
+  link.append(media(game.cardCover || game.cover, "", "product-media", eager), copy);
   return link;
 }
 
 function textOptions(values, property) {
-  return [...new Set(values)].sort(collator.compare).map(value => ({
+  return [...new Set(values.filter(Boolean))].sort(collator.compare).map(value => ({
     value, label: value, matches: game => collator.compare(game[property], value) === 0
   }));
 }
@@ -122,16 +225,16 @@ function createFilters() {
   return [
     { key: "category", title: "Categoría", options: textOptions(games.map(game => game.category), "category") },
     { key: "people", title: "Jugadores", options: [
-      ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ value: String(n), label: `${n}`, matches: game => game.min <= n && game.max >= n })),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ value: String(n), label: `${n}`, matches: game => game.min !== null && game.min <= n && game.max >= n })),
       { value: "9+", label: "9 o más", matches: game => game.max >= 9 }
     ] },
     { key: "duration", title: "Duración", options: [
-      { value: "short", label: "Hasta 30 min", matches: game => game.minutes <= 30 },
+      { value: "short", label: "Hasta 30 min", matches: game => game.minutes !== null && game.minutes <= 30 },
       { value: "medium", label: "31–60 min", matches: game => (game.maxMinutes ?? game.minutes) > 30 && game.minutes <= 60 },
       { value: "long", label: "Más de 60 min", matches: game => (game.maxMinutes ?? game.minutes) > 60 }
     ] },
-    { key: "age", title: "Edad del jugador más joven", options: [...new Set([6, 8, 10, 12, 14, ...games.map(game => game.age)])]
-      .sort((a, b) => a - b).map(age => ({ value: String(age), label: `${age} años`, matches: game => game.age <= age })) },
+    { key: "age", title: "Edad del jugador más joven", options: [...new Set([6, 8, 10, 12, 14, ...games.map(game => game.age).filter(Boolean)])]
+      .sort((a, b) => a - b).map(age => ({ value: String(age), label: `${age} años`, matches: game => game.age !== null && game.age <= age })) },
     { key: "difficulty", title: "Dificultad", options: textOptions(games.map(game => game.difficulty), "difficulty") }
   ];
 }
@@ -217,16 +320,20 @@ function section(title, extra) {
   return block;
 }
 
+let galleryMasksPromise;
+
 function gallerySection(game) {
   if (!game.gallery.length) return null;
   const gallery = node("div", "gallery");
   gallery.setAttribute("role", "group");
   gallery.setAttribute("aria-label", `Fotos de ${game.name}`);
-  gallery.tabIndex = 0;
-  gallery.append(...game.gallery.map((url, index) => media(url, `${game.name}, foto ${index + 1}`, game.demo ? "product-media" : "")));
+  if (game.gallery.length > 1) gallery.tabIndex = 0;
+  const masks = galleryMasksPromise ??= import("./gallery-masks.js")
+    .then(module => module.default)
+    .catch(() => new Map());
   const controls = node("div", "gallery-controls");
   const move = direction => gallery.scrollBy({
-    left: direction * (gallery.firstElementChild.clientWidth + 10),
+    left: direction * (gallery.firstElementChild.clientWidth + parseFloat(getComputedStyle(gallery).columnGap)),
     behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
   });
   const previous = action("", "icon-button", () => move(-1));
@@ -236,13 +343,25 @@ function gallerySection(game) {
   previous.setAttribute("aria-label", "Foto anterior");
   next.setAttribute("aria-label", "Foto siguiente");
   const update = () => {
+    if (!gallery.childElementCount) {
+      block.remove();
+      return;
+    }
+    if (gallery.childElementCount === 1) {
+      controls.remove();
+      gallery.removeAttribute("tabindex");
+    }
     previous.disabled = gallery.scrollLeft <= 1;
     next.disabled = gallery.scrollLeft + gallery.clientWidth >= gallery.scrollWidth - 1;
   };
   gallery.addEventListener("scroll", update, { passive: true });
   previous.disabled = true;
-  if (game.gallery.length > 1) controls.append(previous, next);
+  if (game.gallery.length > 1) {
+    controls.append(previous, next);
+    requestAnimationFrame(update);
+  }
   const block = section("Galería", controls);
+  gallery.append(...game.gallery.map((url, index) => media(url, `${game.name}, foto ${index + 1}`, "", false, masks, update)));
   block.append(gallery);
   return block;
 }
@@ -340,7 +459,7 @@ function relatedGames(game) {
   const others = games.filter(item => item.id !== game.id);
   const relevance = item => Number(collator.compare(game.category, item.category) === 0) * 100
     + Number(collator.compare(game.difficulty, item.difficulty) === 0) * 20
-    - Math.abs(game.minutes - item.minutes);
+    - (game.minutes !== null && item.minutes !== null ? Math.abs(game.minutes - item.minutes) : 0);
   return others.sort((a, b) => relevance(b) - relevance(a)).slice(0, 3);
 }
 
@@ -360,22 +479,24 @@ function showDetail(game) {
     return;
   }
 
-  detail.append(media(game.cover, `Portada de ${game.name}`, game.demo ? "detail-cover product-media" : "detail-cover", true));
+  detail.append(media(game.cover, `Portada de ${game.name}`, "detail-cover product-media", true));
   const intro = node("div", "detail-intro");
   const title = node("h1", "", game.name);
   title.tabIndex = -1;
-  intro.append(title, node("p", "detail-category", game.category));
+  intro.append(title);
+  if (game.category) intro.append(node("p", "detail-category", game.category));
   const stats = node("div", "stats");
   for (const [symbol, value, label] of [
     ["people", playerCount(game), "Jugadores"], ["clock", duration(game), "Duración"],
-    ["age", `${game.age}+`, "Edad"], ["levels", game.difficulty, "Dificultad"]
+    ["age", game.age === null ? "" : `${game.age}+`, "Edad"], ["levels", game.difficulty, "Dificultad"]
   ]) {
+    if (!value) continue;
     const stat = node("div", "stat");
     stat.innerHTML = icon(symbol);
     stat.append(node("strong", "", value), node("small", "", label));
     stats.append(stat);
   }
-  intro.append(stats);
+  if (stats.childElementCount) intro.append(stats);
   if (game.description) intro.append(node("p", "description", game.description));
   detail.append(intro);
   const gallery = gallerySection(game);
@@ -397,7 +518,7 @@ function renderRoute() {
   if (!ready) return;
   if (location.hash.startsWith("#juego/")) {
     const hash = location.hash;
-    const game = games.find(item => gameRoute(item.id) === hash || (item.legacyId && gameRoute(item.legacyId) === hash));
+    const game = games.find(item => gameRoute(item.id) === hash);
     if (current !== hash) {
       releaseVideoPreview();
       releaseVideoPreview = () => {};

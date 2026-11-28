@@ -123,20 +123,18 @@ svg { flex: none; width: 1.25rem; height: 1.25rem; }
 .media { position: relative; overflow: hidden; margin: 0; background: var(--panel-raised); }
 .card .media, .loading-card .media { aspect-ratio: 1.06; }
 .media img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.product-media:not(.pending, .missing) { background: #f6f7f7; }
-.product-media img { object-fit: contain; }
-.card .media:not(.pending, .missing) { background: transparent; }
-/* La foto editorial de Virus! tiene un fondo blanco opaco. */
-.card[data-game="virus"] .product-media img {
+.product-media img {
+  position: absolute;
+  inset: 0;
   width: auto;
+  height: auto;
   max-width: 100%;
-  margin-inline: auto;
-  clip-path: polygon(
-    22.1% 14.1%, 22.8% 13.6%, 29.1% 11.6%, 77.1% 13.9%,
-    77.8% 14.4%, 77.9% 85.8%, 77.6% 86.1%, 28.9% 88.3%,
-    22.7% 87.5%, 22.1% 86.9%
-  );
+  max-height: 100%;
+  margin: auto;
+  object-fit: contain;
 }
+.product-media:not(.pending, .missing) { background: transparent; }
+.card .media:not(.pending, .missing) { background: transparent; }
 .media.pending { background: linear-gradient(110deg, var(--panel-raised), var(--media-glint), var(--panel-raised)); background-size: 200% 100%; animation: shimmer 1.65s ease-in-out infinite; }
 .media.pending img { opacity: 0; }
 .media.missing { display: grid; place-items: center; background: radial-gradient(ellipse at 80% 20%, var(--media-accent), var(--panel-raised) 75%); color: var(--accent); }
@@ -207,7 +205,25 @@ dialog::backdrop { background: #000a; }
 .gallery-controls { display: flex; gap: .35rem; }
 .gallery-controls button:disabled { opacity: .45; cursor: default; }
 .gallery { display: grid; grid-auto-flow: column; grid-auto-columns: 83%; gap: .65rem; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; padding-bottom: .35rem; scrollbar-color: #697478 transparent; }
-.gallery .media { scroll-snap-align: start; aspect-ratio: 1.4; border-radius: .8rem; border: 1px solid var(--stroke); }
+.gallery .media {
+  scroll-snap-align: start;
+  aspect-ratio: 4 / 3;
+  border-radius: .8rem;
+  border: 1px solid var(--stroke);
+}
+.gallery:has(.media:only-child) { grid-auto-columns: min(100%, 34rem); }
+.gallery .media.pending { visibility: hidden; animation: none; }
+.gallery .media img { object-fit: contain; }
+.gallery .gallery-cutout:not(.pending, .missing) { background: transparent; }
+.gallery .gallery-cutout img {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+}
 .video-frame { width: 100%; aspect-ratio: 16 / 9; }
 .player {
   --player-scale: 1;

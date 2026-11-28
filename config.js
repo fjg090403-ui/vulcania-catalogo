@@ -1,5 +1,5 @@
 export const config = {
-  // URL CSV de la pestaña pública de Google Sheets. Vacía = catálogo de muestra.
-  sheetCsvUrl: "",
+  // Exportación CSV de la pestaña Recursos del Excel de Vulcania en Drive.
+  sheetCsvUrl: "https://docs.google.com/spreadsheets/d/1UaHPrec-8NPMi4MSsxrWdu8vs-y62XIp/export?format=csv",
   cacheMinutes: 15
 };
