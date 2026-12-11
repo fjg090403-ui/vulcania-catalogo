@@ -31,7 +31,20 @@ createServer(async (request, response) => {
     return;
   }
   try {
-    const content = await readFile(new URL(file[0], root));
+    let content = await readFile(new URL(file[0], root));
+    if (file[0] === "config.js") {
+      const key = await readFile(new URL(".vulcania-drive-key", root), "utf8").catch(error => {
+        if (error.code === "ENOENT") return "";
+        throw error;
+      });
+      if (key.trim()) {
+        content = Buffer.from(content.toString("utf8").replace(
+          'driveVideoApiKey: ""',
+          () => "driveVideoApiKey: " + JSON.stringify(key.trim())
+        ));
+      }
+      response.setHeader("Cache-Control", "no-store");
+    }
     response.writeHead(200, { "Content-Type": file[1], "Content-Length": content.length });
     response.end(request.method === "HEAD" ? undefined : content);
   } catch {

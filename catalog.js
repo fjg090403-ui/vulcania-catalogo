@@ -66,6 +66,23 @@ function driveFile(value) {
   }
 }
 
+function videoSource(value) {
+  const drive = driveFile(value);
+  if (drive) return drive;
+  try {
+    const url = new URL(value);
+    const site = new URL(document.baseURI);
+    if (url.protocol === "https:" && !url.username && !url.password
+      && url.hostname !== site.hostname && !url.hostname.endsWith(".vercel.app")
+      && /\.mp4$/i.test(url.pathname)) {
+      return { url: url.href };
+    }
+  } catch {
+    // Solo se aceptan enlaces absolutos para los MP4.
+  }
+  return null;
+}
+
 function positiveInteger(value) {
   const number = Number(value);
   return Number.isSafeInteger(number) && number > 0 ? number : null;
@@ -91,7 +108,7 @@ function gamesFromCsv(csv) {
     if (!id || seen.has(id) || !name) continue;
     const hasPlayerRange = min !== null && max !== null && min <= max;
     const videoLink = read(videoColumn);
-    const video = driveFile(videoLink);
+    const video = videoSource(videoLink);
     const photos = photoColumns.length ? photoColumns.map(read) : read("galeria").split(/[|\n]/);
     seen.add(id);
     games.push({

@@ -1,3 +1,4 @@
+import { config } from "./config.js";
 import { fold, getCatalog } from "./catalog.js";
 
 const $ = id => document.getElementById(id);
@@ -21,6 +22,8 @@ const icons = {
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
   dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 7.5h.01M16.5 7.5h.01M12 12h.01m-4.51 4.5h.01m8.99 0h.01"/>',
+  play: '<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>',
+  pause: '<path d="M9 5v14m6-14v14" stroke-width="3"/>',
   expand: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>',
   collapse: '<path d="M4 9h5V4m11 5h-5V4m0 16v-5h5M9 20v-5H4"/>'
 };
@@ -55,7 +58,7 @@ let active = {};
 let ready = false;
 let current = null;
 let returnPosition = null;
-let releaseVideoPreview = () => {};
+let releaseVideoPlayback = () => {};
 
 function showSkeletons() {
   for (let index = 0; index < 6; index++) {
@@ -400,59 +403,177 @@ function fullscreenControl(player) {
   return button;
 }
 
+function playbackTime(seconds) {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  const minutes = Math.floor(total / 60);
+  const remainder = String(total % 60).padStart(2, "0");
+  if (minutes < 60) return `${minutes}:${remainder}`;
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${remainder}`;
+}
+
 function videoSection(game) {
-  const video = section(game.demo && game.video ? "Vídeo de prueba" : "Cómo se juega");
+  const sectionTitle = game.demo && game.video ? "Vídeo de prueba" : "Cómo se juega";
+  const block = section(sectionTitle);
   const frame = node("div", "video-frame");
   const player = node("div", "player");
   frame.append(player);
-  video.append(frame);
+  block.append(frame);
   if (!game.video) {
     const message = game.invalidVideoLink
-      ? "El enlace del vídeo de Google Drive no es válido."
+      ? "El enlace del vídeo no es válido."
       : "Vídeo todavía no disponible.";
     player.append(node("p", "video-note", message));
-    return video;
+    return block;
   }
 
-  const { id, resourceKey } = game.video;
-  const source = new URL(`https://drive.google.com/file/d/${id}/preview`);
-  if (resourceKey) source.searchParams.set("resourcekey", resourceKey);
+  let videoUrl = game.video.url;
+  if (!videoUrl) {
+    const key = config.driveVideoApiKey.trim();
+    if (!key || game.video.resourceKey) {
+      player.append(node("p", "video-note", "Vídeo todavía no disponible."));
+      return block;
+    }
+    const source = new URL("https://www.googleapis.com/drive/v3/files/" + game.video.id);
+    source.search = new URLSearchParams({ alt: "media", key });
+    videoUrl = source.href;
+  }
 
   const viewport = node("div", "player-viewport");
-  const loading = node("div", "video-loading", "Cargando reproductor…");
-  loading.setAttribute("role", "status");
-  player.append(viewport, loading);
+  const toolbar = node("div", "player-toolbar");
+  toolbar.setAttribute("role", "group");
+  toolbar.setAttribute("aria-label", "Controles del vídeo");
+  const message = node("p", "player-message");
+  message.setAttribute("role", "status");
+  message.hidden = true;
+  const feedback = node("div", "player-feedback");
+  feedback.append(message);
+  const fullscreen = fullscreenControl(player);
+  player.append(viewport, toolbar, feedback);
 
-  let slowLoad;
-  const mount = () => {
-    const iframe = node("iframe");
-    iframe.title = game.demo ? "Vídeo de prueba del reproductor" : `Vídeo explicativo de ${game.name}`;
-    iframe.allow = "fullscreen 'none'";
-    iframe.sandbox.add("allow-scripts", "allow-same-origin");
-    iframe.referrerPolicy = "strict-origin-when-cross-origin";
-    iframe.addEventListener("load", () => {
-      clearTimeout(slowLoad);
-      loading.remove();
-    }, { once: true });
-    iframe.src = source.href;
-    slowLoad = setTimeout(() => {
-      loading.textContent = "El vídeo está tardando en cargar.";
-    }, 12_000);
-    viewport.append(iframe);
-    player.append(fullscreenControl(player));
+  const video = node("video");
+  video.inert = true;
+  video.tabIndex = -1;
+  video.disablePictureInPicture = true;
+  video.disableRemotePlayback = true;
+  video.playsInline = true;
+  video.preload = "none";
+  video.setAttribute("aria-label", `Vídeo explicativo de ${game.name}`);
+  const loading = node("div", "player-loading");
+  loading.setAttribute("role", "status");
+  loading.hidden = true;
+  loading.append(node("span", "sr-only", "Cargando vídeo…"));
+  const poster = game.cover ? media(game.cover, "", "player-poster product-media") : null;
+  viewport.append(video);
+  if (poster) viewport.append(poster);
+  viewport.append(loading);
+
+  const progress = node("input", "player-progress");
+  progress.type = "range";
+  progress.min = "0";
+  progress.max = "0";
+  progress.step = "any";
+  progress.value = "0";
+  progress.disabled = true;
+  progress.setAttribute("aria-label", "Posición del vídeo");
+  const time = node("span", "player-time", "0:00");
+  time.setAttribute("aria-hidden", "true");
+  let scrubbing = false;
+
+  const showMessage = text => {
+    loading.hidden = true;
+    message.textContent = text;
+    message.hidden = !text;
   };
-  const observer = new IntersectionObserver(entries => {
-    if (player.isConnected && entries.some(entry => entry.isIntersecting)) {
-      observer.disconnect();
-      mount();
+  const showLoading = () => {
+    showMessage("");
+    loading.hidden = false;
+  };
+  const disposeMedia = () => {
+    video.pause();
+    if (video.hasAttribute("src")) {
+      video.removeAttribute("src");
+      video.load();
     }
-  }, { rootMargin: "0px 0px 180px" });
-  observer.observe(player);
-  releaseVideoPreview = () => {
-    observer.disconnect();
-    clearTimeout(slowLoad);
   };
-  return video;
+
+  const renderTime = position => {
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    const label = playbackTime(position);
+    const total = playbackTime(duration);
+    time.textContent = duration ? `${label} / ${total}` : label;
+    progress.setAttribute("aria-valuetext", duration ? `${label} de ${total}` : label);
+  };
+  const syncTime = () => {
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    progress.max = String(duration);
+    progress.disabled = duration <= 0 || Boolean(video.error);
+    if (scrubbing) return;
+    progress.value = String(video.currentTime);
+    renderTime(video.currentTime);
+  };
+
+  const showMediaError = () => {
+    if (poster) poster.hidden = false;
+    showMessage("No se pudo reproducir el vídeo. Toca Reproducir para reintentar.");
+    progress.disabled = true;
+  };
+  const play = action("", "player-play", async () => {
+    if (!video.paused && !video.ended) {
+      video.pause();
+      return;
+    }
+    showMessage("");
+    if (!video.hasAttribute("src") || video.error) {
+      video.src = videoUrl;
+    }
+    if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) showLoading();
+    try {
+      await video.play();
+    } catch (error) {
+      if (!video.isConnected || error.name === "AbortError") return;
+      if (video.error || error.name === "NotSupportedError") showMediaError();
+      else showMessage("Toca Reproducir para intentarlo de nuevo.");
+    }
+  });
+  const syncPlay = () => {
+    const paused = video.paused || video.ended;
+    play.innerHTML = icon(paused ? "play" : "pause");
+    play.setAttribute("aria-label", paused ? "Reproducir" : "Pausar");
+  };
+  progress.addEventListener("input", () => {
+    scrubbing = true;
+    renderTime(progress.valueAsNumber);
+  });
+  progress.addEventListener("change", () => {
+    video.currentTime = progress.valueAsNumber;
+    scrubbing = false;
+    syncTime();
+  });
+  progress.addEventListener("blur", () => {
+    scrubbing = false;
+    syncTime();
+  });
+  for (const event of ["loadedmetadata", "durationchange", "timeupdate"]) {
+    video.addEventListener(event, syncTime);
+  }
+  for (const event of ["play", "pause", "ended"]) {
+    video.addEventListener(event, syncPlay);
+  }
+  video.addEventListener("playing", () => {
+    if (poster) poster.hidden = true;
+    showMessage("");
+  });
+  video.addEventListener("waiting", () => {
+    if (!video.paused) showLoading();
+  });
+  video.addEventListener("pause", () => {
+    if (!video.error) showMessage("");
+  });
+  video.addEventListener("error", showMediaError);
+  syncPlay();
+  toolbar.append(play, progress, time, fullscreen);
+  releaseVideoPlayback = disposeMedia;
+  return block;
 }
 
 function relatedGames(game) {
@@ -520,8 +641,8 @@ function renderRoute() {
     const hash = location.hash;
     const game = games.find(item => gameRoute(item.id) === hash);
     if (current !== hash) {
-      releaseVideoPreview();
-      releaseVideoPreview = () => {};
+      releaseVideoPlayback();
+      releaseVideoPlayback = () => {};
       showDetail(game);
       window.scrollTo(0, 0);
     }
@@ -529,8 +650,8 @@ function renderRoute() {
     return;
   }
   const leavingDetail = current !== null;
-  releaseVideoPreview();
-  releaseVideoPreview = () => {};
+  releaseVideoPlayback();
+  releaseVideoPlayback = () => {};
   current = null;
   detail.hidden = true;
   detail.replaceChildren();
