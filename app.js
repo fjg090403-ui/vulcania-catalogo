@@ -8,6 +8,8 @@ const grid = $("games");
 const search = $("search");
 const clearSearch = $("clear-search");
 const dialog = $("filter-dialog");
+const galleryLightbox = $("gallery-lightbox");
+const galleryLightboxImage = $("gallery-lightbox-image");
 const form = $("filter-form");
 const trigger = $("open-filters");
 const chips = $("active-filters");
@@ -132,8 +134,8 @@ function styleCover(image, source) {
   return link.href;
 }
 
-function media(url, alt, className = "", eager = false, onUnavailable) {
-  const frame = node("div", `media ${className}`);
+function media(url, alt, className = "", eager = false, onUnavailable, tag = "div") {
+  const frame = node(tag, `media ${className}`);
   const handleUnavailable = () => {
     if (onUnavailable) {
       frame.remove();
@@ -338,7 +340,24 @@ function gallerySection(game) {
     requestAnimationFrame(update);
   }
   const block = section("Galería", controls);
-  gallery.append(...game.gallery.map((url, index) => media(url, `${game.name}, foto ${index + 1}`, "", false, update)));
+  for (const [index, url] of game.gallery.entries()) {
+    if (!url) continue;
+    const label = `${game.name}, foto ${index + 1}`;
+    const photo = media(url, label, "", false, update, "button");
+    photo.type = "button";
+    photo.setAttribute("aria-label", `Ampliar ${label}`);
+    photo.setAttribute("aria-haspopup", "dialog");
+    const badge = node("span", "gallery-expand");
+    badge.innerHTML = icon("expand");
+    photo.append(badge);
+    photo.addEventListener("click", () => {
+      const image = photo.querySelector("img");
+      galleryLightboxImage.alt = image.alt;
+      galleryLightboxImage.src = image.currentSrc || image.src;
+      galleryLightbox.showModal();
+    });
+    gallery.append(photo);
+  }
   block.append(gallery);
   return block;
 }
@@ -673,7 +692,16 @@ form.addEventListener("submit", event => {
   dialog.close();
   renderCatalog();
 });
-window.addEventListener("hashchange", renderRoute);
+const closeGalleryLightbox = $("close-gallery-lightbox");
+closeGalleryLightbox.innerHTML = icon("close");
+closeGalleryLightbox.addEventListener("click", () => galleryLightbox.close());
+galleryLightbox.addEventListener("click", event => {
+  if (event.target === galleryLightbox) galleryLightbox.close();
+});
+window.addEventListener("hashchange", () => {
+  if (galleryLightbox.open) galleryLightbox.close();
+  renderRoute();
+});
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 trigger.disabled = true;
