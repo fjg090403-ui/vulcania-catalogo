@@ -8,7 +8,7 @@ Desde esta carpeta, ejecuta `node serve.mjs` y abre `http://localhost:4173`. Usa
 
 ## Editar el catálogo
 
-El catálogo consulta la pestaña Recursos del Excel de Vulcania guardado en Drive. Para cambiar una ficha, edita ese archivo o reemplaza sus bytes manteniendo el mismo enlace. La URL de exportación CSV se configura en `config.js` y debe poder leerse sin iniciar sesión. Cada ficha usa el identificador estable de su fila.
+El catálogo consulta la pestaña Recursos del Excel de Vulcania guardado en Drive. Para cambiar una ficha, edita ese archivo o reemplaza sus bytes manteniendo el mismo enlace. La URL en `config.js` exporta como CSV la pestaña `Recursos` por su identificador (`gid`). El Excel debe estar compartido como lector para cualquier persona con el enlace. Cada ficha usa el identificador estable de su fila.
 | Columna | Contenido |
 | --- | --- |
 | `id` | Identificador único y estable, por ejemplo `patchwork`. La ficha se puede compartir como `/#juego/patchwork`. |
@@ -29,4 +29,4 @@ En Drive, comparte cada foto y vídeo con **cualquier persona con el enlace** co
 
 El alojamiento sirve la aplicación estática. El navegador abre el reproductor de Google Drive directamente mediante un iframe responsive, con más altura en móvil para dejar espacio a los controles. Los MP4 se quedan en Drive y la transferencia del archivo de vídeo va de Google al dispositivo del cliente. Para sustituir un vídeo, actualiza su URL en la columna `Video`. El cambio se recoge en la siguiente consulta del catálogo y no requiere un despliegue.
 
-La hoja se vuelve a consultar al abrir o recargar la web cuando ha caducado la caché local de 15 minutos. Si falla la consulta, se muestra la última copia disponible. Si es la primera visita o la caché no está disponible, se usa la copia de respaldo en `catalogo.csv`, exportada desde el mismo Excel. Conviene servir las fotos desde el mismo alojamiento o desde un CDN y usar archivos WebP, AVIF o JPEG de tamaño moderado.
+La hoja se vuelve a consultar al abrir o recargar la web cuando ha caducado la caché local de 5 minutos. Si falla la consulta, se muestra la última copia disponible. Si es la primera visita o la caché no está disponible, se usa la copia de respaldo en `catalogo.csv`, exportada desde el mismo Excel. Conviene servir las fotos desde el mismo alojamiento o desde un CDN y usar archivos WebP, AVIF o JPEG de tamaño moderado.
