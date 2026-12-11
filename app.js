@@ -347,9 +347,6 @@ function gallerySection(game) {
     photo.type = "button";
     photo.setAttribute("aria-label", `Ampliar ${label}`);
     photo.setAttribute("aria-haspopup", "dialog");
-    const badge = node("span", "gallery-expand");
-    badge.innerHTML = icon("expand");
-    photo.append(badge);
     photo.addEventListener("click", () => {
       const image = photo.querySelector("img");
       galleryLightboxImage.alt = image.alt;

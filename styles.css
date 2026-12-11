@@ -218,19 +218,6 @@ dialog::backdrop { background: #000a; }
 .gallery .media.pending { visibility: hidden; animation: none; }
 .gallery .media:focus-visible { outline-offset: -3px; }
 .gallery .media img { object-fit: contain; }
-.gallery-expand {
-  position: absolute;
-  inset: auto .5rem .5rem auto;
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: .55rem;
-  background: #111d;
-  color: #fff;
-  pointer-events: none;
-}
-.gallery-expand svg { width: 1rem; height: 1rem; }
 .gallery-lightbox {
   inset: 0;
   margin: auto;
