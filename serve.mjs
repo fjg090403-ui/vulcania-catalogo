@@ -9,7 +9,7 @@ const files = new Map([
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/catalogo.csv", ["catalogo.csv", "text/csv; charset=utf-8"]],
-  ...["app.js", "catalog.js", "config.js", "gallery-masks.js"].map(file => ["/" + file, [file, "text/javascript; charset=utf-8"]])
+  ...["app.js", "catalog.js", "config.js"].map(file => ["/" + file, [file, "text/javascript; charset=utf-8"]])
 ]);
 
 createServer(async (request, response) => {

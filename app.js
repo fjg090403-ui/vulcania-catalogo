@@ -132,22 +132,7 @@ function styleCover(image, source) {
   return link.href;
 }
 
-function styleGalleryPhoto(frame, image, source, masks) {
-  const thumbnail = new URL(source, document.baseURI);
-  if (thumbnail.hostname !== "drive.google.com" || thumbnail.pathname !== "/thumbnail") return source;
-
-  const mask = masks.get(thumbnail.searchParams.get("id"));
-  if (!mask) return source;
-
-  const [clipPath, transform, replaced] = mask;
-  frame.classList.add("gallery-cutout");
-  image.style.clipPath = clipPath;
-  image.style.transform = transform;
-  if (replaced) thumbnail.searchParams.set("sz", "w832");
-  return thumbnail.href;
-}
-
-function media(url, alt, className = "", eager = false, galleryMasks, onUnavailable) {
+function media(url, alt, className = "", eager = false, onUnavailable) {
   const frame = node("div", `media ${className}`);
   const handleUnavailable = () => {
     if (onUnavailable) {
@@ -183,13 +168,7 @@ function media(url, alt, className = "", eager = false, galleryMasks, onUnavaila
     }
     handleUnavailable();
   }, { once: true });
-  if (galleryMasks) {
-    galleryMasks.then(masks => {
-      if (frame.isConnected) image.src = styleGalleryPhoto(frame, image, source, masks);
-    });
-  } else {
-    image.src = source;
-  }
+  image.src = source;
   frame.append(image);
   return frame;
 }
@@ -323,17 +302,12 @@ function section(title, extra) {
   return block;
 }
 
-let galleryMasksPromise;
-
 function gallerySection(game) {
   if (!game.gallery.length) return null;
   const gallery = node("div", "gallery");
   gallery.setAttribute("role", "group");
   gallery.setAttribute("aria-label", `Fotos de ${game.name}`);
   if (game.gallery.length > 1) gallery.tabIndex = 0;
-  const masks = galleryMasksPromise ??= import("./gallery-masks.js")
-    .then(module => module.default)
-    .catch(() => new Map());
   const controls = node("div", "gallery-controls");
   const move = direction => gallery.scrollBy({
     left: direction * (gallery.firstElementChild.clientWidth + parseFloat(getComputedStyle(gallery).columnGap)),
@@ -364,7 +338,7 @@ function gallerySection(game) {
     requestAnimationFrame(update);
   }
   const block = section("Galería", controls);
-  gallery.append(...game.gallery.map((url, index) => media(url, `${game.name}, foto ${index + 1}`, "", false, masks, update)));
+  gallery.append(...game.gallery.map((url, index) => media(url, `${game.name}, foto ${index + 1}`, "", false, update)));
   block.append(gallery);
   return block;
 }

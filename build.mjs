@@ -9,7 +9,7 @@ if (process.env.VERCEL_ENV === "production" && !key) {
 const output = new URL("./dist/", import.meta.url);
 await mkdir(output, { recursive: true });
 
-const files = ["index.html", "styles.css", "app.js", "catalog.js", "catalogo.csv", "gallery-masks.js"];
+const files = ["index.html", "styles.css", "app.js", "catalog.js", "catalogo.csv"];
 await Promise.all([
   ...files.map(file => copyFile(new URL(file, import.meta.url), new URL(file, output))),
   cp(new URL("./assets/", import.meta.url), new URL("./assets/", output), { recursive: true }),
